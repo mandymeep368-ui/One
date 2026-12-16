@@ -382,8 +382,12 @@ Mandatory glossary. Whenever a source term below (or its plural or inflected for
   }
 
   async function callClaude(src) {
-    const key = $("apiKey").value.trim();
+    // Pasted keys often pick up spaces, line breaks or quotes.
+    const key = $("apiKey").value.replace(/\s+/g, "").replace(/^["'“”]+|["'“”]+$/g, "");
     if (!key) throw new Error("Add your Claude API key in Settings.");
+    if (!key.startsWith("sk-ant-api")) {
+      throw new Error("That isn't a Claude API key. API keys start with “sk-ant-api”. Create one at console.anthropic.com → API Keys, then paste it in Settings.");
+    }
     const { all, hits } = relevantTerms(src);
     const context = history.slice(-4).map((h) => `${h.src}\n=> ${h.es}`).join("\n\n");
     const user = (context ? `Earlier in the call:\n${context}\n\n` : "") + `New segment to translate:\n${src}`;
@@ -403,6 +407,9 @@ Mandatory glossary. Whenever a source term below (or its plural or inflected for
       }),
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      throw new Error("Anthropic didn't accept this API key. It may have been deleted, or copied only in part. Create a new key at console.anthropic.com → API Keys and paste it in Settings.");
+    }
     if (!res.ok) throw new Error(data?.error?.message || `Request failed (${res.status}).`);
     const text = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
     return { text, hits };
